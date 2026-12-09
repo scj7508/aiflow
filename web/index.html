@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>账析 · LedgerAI · 本地流水解析</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<!-- 登录 -->
+<div class="login-screen" id="loginScreen">
+  <div class="login-card">
+    <div class="login-brand">
+      <div class="brand-mark"><span></span></div>
+      <div><div class="brand-name">账析 · LedgerAI</div><div class="brand-sub">代账机构版 · 本地私有化</div></div>
+    </div>
+    <h1>登录工作台</h1>
+    <div class="login-sub">请使用机构分配的账号登录，所有数据仅保存在客户内网。</div>
+    <form id="loginForm" autocomplete="on">
+      <div class="field"><label for="loginUsername">用户名</label><input id="loginUsername" autocomplete="username" required placeholder="如 admin"></div>
+      <div class="field"><label for="loginPassword">密码</label><input id="loginPassword" type="password" autocomplete="current-password" required placeholder="请输入密码"></div>
+      <div class="form-error" id="loginError"></div>
+      <button class="btn primary block" type="submit" id="loginSubmit">登录</button>
+    </form>
+    <div class="login-foot">数据不出内网 · 无外部 API 调用</div>
+  </div>
+</div>
+
+<!-- 强制改密 -->
+<div class="mask hidden" id="pwdMask">
+  <form class="modal" id="pwdForm">
+    <h2 id="pwdTitle">修改初始密码</h2>
+    <p id="pwdDesc">首次登录或密码被重置后，必须先修改密码才能继续使用系统。</p>
+    <div class="field" style="margin-bottom:12px"><label for="pwdOld">原密码</label><input id="pwdOld" type="password" autocomplete="current-password" required></div>
+    <div class="field" style="margin-bottom:12px"><label for="pwdNew">新密码</label><input id="pwdNew" type="password" autocomplete="new-password" required placeholder="至少 8 位，含字母和数字"></div>
+    <div class="field" style="margin-bottom:8px"><label for="pwdConfirm">确认新密码</label><input id="pwdConfirm" type="password" autocomplete="new-password" required></div>
+    <div class="form-error" id="pwdError"></div>
+    <div class="foot-actions"><button type="button" class="btn" id="pwdCancel" style="display:none">稍后</button><button type="submit" class="btn primary">确认修改</button></div>
+  </form>
+</div>
+
+<!-- 通用抽屉 -->
+<div class="drawer-mask hidden" id="drawerMask">
+  <div class="drawer">
+    <div class="drawer-head"><h2 id="drawerTitle"></h2><button class="icon-btn" id="drawerClose" type="button">关闭</button></div>
+    <div class="drawer-body" id="drawerBody"></div>
+    <div class="drawer-foot" id="drawerFoot"></div>
+  </div>
+</div>
+
+<!-- 二次确认 -->
+<div class="mask hidden" id="confirmMask">
+  <div class="modal">
+    <h2 id="confirmTitle">请确认</h2>
+    <p id="confirmText"></p>
+    <div class="foot-actions"><button class="btn" id="confirmCancel">取消</button><button class="btn danger" id="confirmOk">确认</button></div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<div class="app" id="appShell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark"><span></span></div>
+      <div><div class="brand-name">账析 · LedgerAI</div><div class="brand-sub">代账机构版</div></div>
+    </div>
+    <nav class="nav">
+      <div class="nav-label">工作空间</div>
+      <button class="nav-item active" data-view="workspace"><i class="dot"></i><span>工作台</span></button>
+      <button class="nav-item" data-view="clients"><i class="dot"></i><span>客户管理</span></button>
+      <button class="nav-item" data-view="ledger"><i class="dot"></i><span>交易台账</span></button>
+      <button class="nav-item" data-view="review"><i class="dot"></i><span>异常复核</span><span class="badge b-amber hidden" id="navReviewCount">0</span></button>
+      <button class="nav-item" data-view="report"><i class="dot"></i><span>报表中心</span></button>
+      <div class="nav-label">系统</div>
+      <button class="nav-item" data-view="rules"><i class="dot"></i><span>模板与规则</span></button>
+      <button class="nav-item admin-only" data-view="users"><i class="dot"></i><span>成员管理</span></button>
+      <button class="nav-item admin-only" data-view="audit"><i class="dot"></i><span>审计日志</span></button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="local-badge"><i></i>本地私有化部署</div>
+      <div id="appVersion">账析 v1.0 · 数据不出内网</div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="crumb" id="crumb">工作空间 / <b>工作台</b></div>
+      <div class="top-right">
+        <select class="client-pick" id="clientSelect" title="当前客户"></select>
+        <div class="user-chip">
+          <div class="avatar" id="userAvatar">—</div>
+          <div class="user-meta"><span class="user-name" id="userName">—</span><span class="user-role" id="userRole"></span></div>
+          <button class="icon-btn" id="btnChangePwd">改密</button>
+          <button class="icon-btn" id="btnLogout">退出</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="content">
+      <!-- 工作台 / 上传 -->
+      <section class="view active" id="view-workspace">
+        <div class="page-head">
+          <div><h1>工作台</h1><div class="page-sub" id="workspaceSub">上传银行与支付账单，本地解析为统一格式的交易台账</div></div>
+          <button class="btn" id="btnGoReview">查看待复核</button>
+        </div>
+        <div class="notice">解析全流程（OCR、规则抽取、校验、入库）均在客户内网执行；本地模型只作为冷启动候选，最终数值由规则计算。</div>
+        <div class="stepper">
+          <div class="step on"><span class="num">1</span>选择来源</div><div class="step-line"></div>
+          <div class="step"><span class="num">2</span>上传文件</div><div class="step-line"></div>
+          <div class="step"><span class="num">3</span>解析与校验</div><div class="step-line"></div>
+          <div class="step"><span class="num">4</span>查看结果</div>
+        </div>
+        <div class="notice hidden" id="viewerNotice">只读账号可以查看台账与报表，不能上传账单或修改数据。如需处理业务，请联系管理员调整角色。</div>
+        <div class="card" id="uploadCard">
+          <div class="card-title">上传账单</div>
+          <div class="card-desc">每次选择一个文件；可连续上传多个来源，系统自动识别版式</div>
+          <div class="sources">
+            <div class="source sel" data-src="bank_pdf"><div class="source-top"><span class="source-name">银行 PDF</span><span class="source-tag">文本 / 扫描</span></div><div class="source-desc">文本层直读；扫描件走本地 OCR，按银行模板定位字段</div></div>
+            <div class="source sel" data-src="bank_excel"><div class="source-top"><span class="source-name">银行 Excel</span><span class="source-tag">xlsx / xls</span></div><div class="source-desc">自动识别表头映射，兼容多行表头与合并单元格</div></div>
+            <div class="source sel" data-src="alipay"><div class="source-top"><span class="source-name">支付宝账单</span><span class="source-tag">CSV · GBK</span></div><div class="source-desc">自动跳过文件头，识别交易分类、收 / 支与交易状态</div></div>
+            <div class="source sel" data-src="wechat"><div class="source-top"><span class="source-name">微信账单</span><span class="source-tag">CSV · UTF-8 BOM</span></div><div class="source-desc">解析项目、交易对方、支付方式与商户单号</div></div>
+          </div>
+          <div class="toolbar">
+            <div class="field" style="max-width:360px"><label>交易日期</label><div class="muted" style="padding-top:8px">由账单内每笔交易自动识别，支持跨月文件</div></div>
+            <div class="field" style="max-width:260px"><label>关联账户（可选）</label><select id="uploadAccount"><option value="">不关联账户</option></select></div>
+          </div>
+          <div class="drop" id="dropZone">
+            <b>点击选择文件，或将账单拖到这里</b>
+            <div>支持 PDF / xlsx / xls / CSV · 单个文件不超过 50 MB · 可连续上传</div>
+            <input type="file" id="fileInput" class="hidden" accept=".pdf,.xlsx,.xls,.csv">
+          </div>
+          <div id="uploadFiles"></div>
+          <div class="foot-actions"><button class="btn" id="btnClearFiles">清空列表</button><button class="btn primary" id="btnUpload" disabled>开始解析</button></div>
+          <div class="form-error" id="uploadError"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">最近账单</div><div class="card-desc">当前客户最近 5 次上传的解析结果</div>
+          <table><thead><tr><th>账单</th><th>来源</th><th>交易日期范围</th><th>状态</th><th class="num">交易数</th><th class="num">待复核</th><th style="width:90px">操作</th></tr></thead><tbody id="recentBody"></tbody></table>
+        </div>
+        <div class="card">
+          <div class="card-title">账户台账</div><div class="card-desc">登记期初余额后可启用「期初 + 逐笔 = 期末」全量校验</div>
+          <div id="workspaceAccounts"></div>
+          <div class="foot-actions"><button class="btn" id="btnAddAccountWorkspace">登记账户</button></div>
+        </div>
+      </section>
+
+      <!-- 解析进度 -->
+      <section class="view" id="view-progress">
+        <div class="page-head"><div><h1>解析进度</h1><div class="page-sub" id="progressSub"></div></div><button class="btn" id="btnBackWorkspace">返回工作台</button></div>
+        <div class="card"><div class="card-title">本地解析流水线</div><div class="card-desc">解析为同步执行，下列状态来自服务端记录</div><div id="progressList"></div></div>
+        <div class="card"><div class="card-title">解析统计</div><div class="stats" id="progressStats" style="margin-bottom:0"></div></div>
+        <div class="foot-actions"><button class="btn primary" id="btnGoLedgerFromProgress">查看解析结果</button></div>
+      </section>
+
+      <!-- 客户管理 -->
+      <section class="view" id="view-clients">
+        <div class="page-head"><div><h1>客户管理</h1><div class="page-sub">客户信息与流水数据按机构隔离，归档客户保留全部历史记录</div></div><button class="btn primary write-only" id="btnNewClient">新建客户</button></div>
+        <div class="card">
+          <div class="toolbar">
+            <div class="tabs" id="clientStatusTabs">
+              <button class="tab on" data-status="active">在册客户</button>
+              <button class="tab" data-status="archived">已归档</button>
+              <button class="tab" data-status="all">全部</button>
+            </div>
+            <input class="search" id="clientKeyword" placeholder="搜索企业名称 / 税号 / 联系人">
+            <button class="btn" id="btnSearchClients">搜索</button>
+          </div>
+          <table>
+            <thead><tr><th>企业名称</th><th style="width:170px">统一社会信用代码</th><th style="width:110px">联系人</th><th class="num" style="width:72px">账单</th><th class="num" style="width:72px">交易</th><th class="num" style="width:80px">待复核</th><th style="width:80px">状态</th><th style="width:150px">操作</th></tr></thead>
+            <tbody id="clientBody"></tbody>
+          </table>
+          <div class="pager" id="clientPager"></div>
+        </div>
+      </section>
+
+      <!-- 台账 -->
+      <section class="view" id="view-ledger">
+        <div class="page-head"><div><h1>交易台账</h1><div class="page-sub" id="ledgerSub">多来源合并视图，每条记录保留来源页码与字段定位</div></div><button class="btn" id="btnGoReport">生成报表</button></div>
+        <div class="stats" id="ledgerStats"></div>
+        <div class="card">
+          <div class="toolbar">
+            <div class="tabs" id="directionTabs">
+              <button class="tab on" data-direction="">全部</button>
+              <button class="tab" data-direction="income">收入</button>
+              <button class="tab" data-direction="expense">支出</button>
+            </div>
+            <input class="search" id="ledgerKeyword" placeholder="搜索摘要或交易对方">
+            <input type="date" class="search" id="ledgerStart" title="交易开始日期" style="width:150px">
+            <span class="muted">至</span>
+            <input type="date" class="search" id="ledgerEnd" title="交易结束日期" style="width:150px">
+            <button class="btn" id="btnSearchLedger">查询</button>
+            <button class="btn" id="btnClearLedgerDate">不限日期</button>
+          </div>
+          <table>
+            <thead><tr><th style="width:96px">交易日期</th><th>摘要 / 商品</th><th>交易对方</th><th style="width:96px">科目</th><th class="num" style="width:116px">金额</th><th class="num" style="width:116px">余额</th><th style="width:110px">解析方式</th><th style="width:60px">操作</th></tr></thead>
+            <tbody id="ledgerBody"></tbody>
+          </table>
+          <div class="pager" id="ledgerPager"></div>
+        </div>
+      </section>
+
+      <!-- 复核 -->
+      <section class="view" id="view-review">
+        <div class="page-head"><div><h1>异常复核</h1><div class="page-sub">校验未通过或需要人工确认的记录，处理后回流为本地规则样例</div></div><button class="btn" id="btnRefreshReview">刷新</button></div>
+        <div class="notice" id="reviewNotice"></div>
+        <div id="reviewList"></div>
+      </section>
+
+      <!-- 报表 -->
+      <section class="view" id="view-report">
+        <div class="page-head"><div><h1>报表中心</h1><div class="page-sub" id="reportSub">基于已确认台账由数据库计算生成，AI 不参与数值运算</div></div><div class="toolbar" style="margin:0"><input type="date" class="search" id="reportStart" title="交易开始日期" style="width:150px"><span class="muted">至</span><input type="date" class="search" id="reportEnd" title="交易结束日期" style="width:150px"><button class="btn" id="btnClearReportDate">不限日期</button><button class="btn primary" id="btnRefreshReport">生成报表</button></div></div>
+        <div class="stats" id="reportStats"></div>
+        <div class="split">
+          <div class="card"><div class="card-title">支出结构</div><div class="card-desc">按科目归集，单位：元</div><div id="reportByCategory"></div></div>
+          <div class="card">
+            <div class="card-title">统计口径</div><div class="card-desc">报表只统计状态为「已确认」的交易</div>
+            <div class="issue-body">收入与支出按交易方向分列汇总；净现金流 = 收入 − 支出。待复核交易不计入报表，处理完成后重新生成即可纳入。所有数值均由数据库聚合计算，本地模型仅参与抽取与分类。</div>
+            <div class="section-title">本地模型状态</div><div id="llmMiniStatus" class="mono muted">读取中…</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 模板与规则 -->
+      <section class="view" id="view-rules">
+        <div class="page-head"><div><h1>模板与规则</h1><div class="page-sub">模板指纹、分类词典与本地模型配置，全部在客户内网执行</div></div><button class="btn primary write-only" id="btnNewCategory">新增分类规则</button></div>
+        <div class="card"><div class="card-title">本地模型</div><div class="card-desc">冷启动候选来源；不可用时自动降级为纯规则抽取</div><div id="llmStatus"></div></div>
+        <div class="card"><div class="card-title">版式模板库</div><div class="card-desc">命中模板后按列映射抽取；人工确认的模板才正式启用</div>
+          <table><thead><tr><th>模板名称</th><th style="width:100px">格式</th><th style="width:110px">来源</th><th class="num" style="width:80px">命中数</th><th style="width:90px">状态</th><th style="width:110px">操作</th></tr></thead><tbody id="templateBody"></tbody></table>
+        </div>
+        <div class="card"><div class="card-title">科目分类词典</div><div class="card-desc">关键词匹配与历史标注相似度，替代外部模型完成摘要归类</div>
+          <table><thead><tr><th style="width:220px">关键词</th><th style="width:160px">目标科目</th><th style="width:110px">优先级</th><th style="width:130px">匹配范围</th><th style="width:90px">状态</th><th style="width:70px">操作</th></tr></thead><tbody id="categoryBody"></tbody></table>
+        </div>
+      </section>
+
+      <!-- 成员管理 -->
+      <section class="view" id="view-users">
+        <div class="page-head"><div><h1>成员管理</h1><div class="page-sub">角色：admin 管理员 / operator 操作员 / viewer 只读</div></div><button class="btn primary" id="btnNewUser">新增成员</button></div>
+        <div class="card"><table><thead><tr><th>用户名</th><th style="width:140px">姓名</th><th style="width:110px">角色</th><th style="width:90px">状态</th><th style="width:160px">最近登录</th><th style="width:240px">操作</th></tr></thead><tbody id="userBody"></tbody></table></div>
+      </section>
+
+      <!-- 审计日志 -->
+      <section class="view" id="view-audit">
+        <div class="page-head"><div><h1>审计日志</h1><div class="page-sub">仅本机构可见，登录、改密、成员与客户变更、上传、复核均有记录</div></div><button class="btn" id="btnRefreshAudit">刷新</button></div>
+        <div class="card">
+          <div class="toolbar">
+            <select class="search" id="auditAction" style="width:180px"><option value="">全部动作</option></select>
+            <button class="btn" id="btnSearchAudit">筛选</button>
+          </div>
+          <table><thead><tr><th style="width:150px">时间</th><th style="width:110px">操作人</th><th style="width:140px">动作</th><th style="width:160px">对象</th><th>详情</th><th style="width:120px">IP</th></tr></thead><tbody id="auditBody"></tbody></table>
+          <div class="pager" id="auditPager"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

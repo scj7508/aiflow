@@ -1,0 +1,8 @@
+# 开发/测试覆盖层：把宿主机源码挂进容器，改代码后无需重建镜像。
+# 用法：docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up -d --no-deps api
+services:
+  api:
+    volumes:
+      - ../backend/app:/app/backend/app
+      - ../backend/tests:/app/backend/tests
+      - ../backend/data:/app/backend/data

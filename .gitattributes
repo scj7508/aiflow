@@ -1,0 +1,13 @@
+# 统一仓库内文本换行符为 LF，避免跨平台 diff 噪音
+* text=auto eol=lf
+
+# Windows 脚本必须保留 CRLF，否则无法执行
+*.bat text eol=crlf
+
+# 二进制文件不做换行符转换
+*.pdf binary
+*.xlsx binary
+*.png binary
+*.jpg binary
+*.gz binary
+*.tar binary

@@ -1,0 +1,11 @@
+.git/
+.deps/
+.venv/
+.venv-wsl/
+__pycache__/
+*.py[cod]
+*.db
+backend/data/
+docs/
+web/
+deploy/*.md

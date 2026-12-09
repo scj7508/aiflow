@@ -1,0 +1,7 @@
+AIFLOW - AI 流水解析
+Copyright 2026 AIFLOW contributors
+
+本项目采用 Apache License 2.0 授权，详见 LICENSE 文件。
+
+本项目为本地私有化部署的流水解析工具，所有解析与数据存储均在本地完成。
+项目不包含任何外部 API 调用（本地 Ollama 模型除外），不含任何真实客户数据。

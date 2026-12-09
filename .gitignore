@@ -1,0 +1,39 @@
+# 环境与密钥
+.env
+.env.*
+!.env.example
+
+# 虚拟环境与依赖缓存（本地 pip 目标目录，体积大且含第三方代码）
+.venv/
+.venv-wsl/
+.deps/
+venv/
+env/
+
+# Python 缓存与构建产物
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+dist/
+build/
+
+# 运行时数据：上传原件、数据库、JWT 密钥、随机种子密码，全部不得入库
+backend/data/
+*.db
+*.sqlite
+*.sqlite3
+backups/
+*.dump
+
+# 编辑器与系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# 日志
+*.log
